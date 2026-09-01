@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Cronos — Distributed Job Scheduler</title>
+    <meta name="description" content="Cronos Dashboard — Monitor and manage your distributed cron and one-time jobs in real time."/>
+    <link rel="preconnect" href="https://fonts.googleapis.com"/>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+    <link rel="stylesheet" href="/dashboard.css"/>
+</head>
+<body>
+
+<!-- ─── Sidebar ─────────────────────────────────────────────────── -->
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+        <div class="brand-icon">⏱</div>
+        <span class="brand-name">CRONOS</span>
+    </div>
+
+    <nav class="sidebar-nav">
+        <a href="#" class="nav-item active" id="nav-dashboard" onclick="showSection('dashboard', this)">
+            <span class="nav-icon">⊞</span>
+            <span class="nav-label">Dashboard</span>
+        </a>
+        <a href="#" class="nav-item" id="nav-jobs" onclick="showSection('jobs', this)">
+            <span class="nav-icon">⚡</span>
+            <span class="nav-label">Jobs</span>
+        </a>
+        <a href="#" class="nav-item" id="nav-executions" onclick="showSection('executions', this)">
+            <span class="nav-icon">📋</span>
+            <span class="nav-label">Executions</span>
+        </a>
+        <a href="#" class="nav-item" id="nav-workers" onclick="showSection('workers', this)">
+            <span class="nav-icon">🖥</span>
+            <span class="nav-label">Workers</span>
+        </a>
+    </nav>
+
+    <div class="sidebar-footer">
+        <div class="node-status">
+            <span class="pulse-dot"></span>
+            <span class="node-label" id="node-label">Node Online</span>
+        </div>
+    </div>
+</aside>
+
+<!-- ─── Main ─────────────────────────────────────────────────────── -->
+<main class="main-content">
+
+    <!-- Top Bar -->
+    <header class="topbar">
+        <div class="topbar-left">
+            <h1 class="page-title" id="page-title">Dashboard</h1>
+            <span class="page-subtitle" id="page-subtitle">System Overview</span>
+        </div>
+        <div class="topbar-right">
+            <div class="refresh-btn" onclick="refreshCurrent()" title="Refresh data">
+                <span id="refresh-icon">↻</span>
+            </div>
+            <div class="topbar-time" id="topbar-time"></div>
+            <button class="btn btn-primary" onclick="openCreateJobModal()">+ New Job</button>
+        </div>
+    </header>
+
+    <!-- ── Dashboard Section ──────────────────────────────────────── -->
+    <section class="section" id="section-dashboard">
+        <!-- Stats Cards -->
+        <div class="stats-grid">
+            <div class="stat-card stat-blue">
+                <div class="stat-label">Total Jobs</div>
+                <div class="stat-value" id="stat-total-jobs">—</div>
+                <div class="stat-sub" id="stat-active-jobs">— Active</div>
+            </div>
+            <div class="stat-card stat-green">
+                <div class="stat-label">Active Workers</div>
+                <div class="stat-value" id="stat-workers">—</div>
+                <div class="stat-sub" id="stat-worker-threads">— threads available</div>
+            </div>
+            <div class="stat-card stat-purple">
+                <div class="stat-label">Executions Today</div>
+                <div class="stat-value" id="stat-executions">—</div>
+                <div class="stat-sub" id="stat-success-rate">— Completed</div>
+            </div>
+            <div class="stat-card stat-orange">
+                <div class="stat-label">Failed / Retrying</div>
+                <div class="stat-value" id="stat-failed">—</div>
+                <div class="stat-sub">Last 24 hours</div>
+            </div>
+        </div>
+
+        <!-- Recent Executions -->
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">Recent Executions</span>
+                <span class="card-action" onclick="showSection('executions', document.getElementById('nav-executions'))">View All →</span>
+            </div>
+            <div class="table-wrapper">
+                <table class="data-table" id="recent-exec-table">
+                    <thead>
+                        <tr>
+                            <th>Job</th>
+                            <th>Status</th>
+                            <th>Worker</th>
+                            <th>Started</th>
+                            <th>Duration</th>
+                            <th>Attempt</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recent-exec-body">
+                        <tr><td colspan="6" class="empty-row">Loading…</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── Jobs Section ───────────────────────────────────────────── -->
+    <section class="section hidden" id="section-jobs">
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">All Jobs</span>
+                <button class="btn btn-primary btn-sm" onclick="openCreateJobModal()">+ New Job</button>
+            </div>
+            <div class="table-wrapper">
+                <table class="data-table" id="jobs-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Type</th>
+                            <th>Status</th>
+                            <th>Priority</th>
+                            <th>Next Run</th>
+                            <th>Command</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="jobs-body">
+                        <tr><td colspan="7" class="empty-row">Loading…</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── Executions Section ─────────────────────────────────────── -->
+    <section class="section hidden" id="section-executions">
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">Execution History</span>
+                <div class="filter-group">
+                    <select id="exec-status-filter" onchange="loadExecutions()" class="filter-select">
+                        <option value="">All Statuses</option>
+                        <option value="RUNNING">Running</option>
+                        <option value="COMPLETED">Completed</option>
+                        <option value="FAILED">Failed</option>
+                        <option value="PENDING">Pending</option>
+                        <option value="TIMEOUT">Timeout</option>
+                    </select>
+                </div>
+            </div>
+            <div class="table-wrapper">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Job</th>
+                            <th>Status</th>
+                            <th>Worker</th>
+                            <th>Attempt</th>
+                            <th>Scheduled For</th>
+                            <th>Started</th>
+                            <th>Finished</th>
+                            <th>Exit Code</th>
+                        </tr>
+                    </thead>
+                    <tbody id="executions-body">
+                        <tr><td colspan="8" class="empty-row">Loading…</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── Workers Section ───────────────────────────────────────── -->
+    <section class="section hidden" id="section-workers">
+        <div class="workers-grid" id="workers-grid">
+            <div class="empty-row">Loading workers…</div>
+        </div>
+    </section>
+
+</main>
+
+<!-- ─── Create Job Modal ─────────────────────────────────────────── -->
+<div class="modal-overlay hidden" id="modal-overlay" onclick="closeModal()">
+    <div class="modal" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <h2 class="modal-title">Create New Job</h2>
+            <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <form id="create-job-form" onsubmit="submitCreateJob(event)">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label class="form-label">Job Name *</label>
+                    <input class="form-input" id="f-name" placeholder="e.g. Daily Report Generator" required/>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Job Type *</label>
+                    <select class="form-input" id="f-type" onchange="toggleJobTypeFields()">
+                        <option value="CRON">CRON (Recurring)</option>
+                        <option value="ONE_TIME">ONE_TIME</option>
+                    </select>
+                </div>
+                <div class="form-group" id="cron-field">
+                    <label class="form-label">Cron Expression *</label>
+                    <input class="form-input mono" id="f-cron" placeholder="*/5 * * * * (every 5 min)"/>
+                    <span class="form-hint">5-field or 6-field (with seconds) format</span>
+                </div>
+                <div class="form-group hidden" id="schedule-field">
+                    <label class="form-label">Scheduled At *</label>
+                    <input class="form-input" id="f-scheduled" type="datetime-local"/>
+                </div>
+                <div class="form-group full-width">
+                    <label class="form-label">Shell Command *</label>
+                    <input class="form-input mono" id="f-command" placeholder="python /scripts/report.py --env prod" required/>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Priority (1=highest, 10=lowest)</label>
+                    <input class="form-input" id="f-priority" type="number" min="1" max="10" value="5"/>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Max Retries</label>
+                    <input class="form-input" id="f-retries" type="number" min="0" max="10" value="3"/>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Retry Delay (seconds)</label>
+                    <input class="form-input" id="f-retry-delay" type="number" min="1" value="60"/>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Timeout (seconds)</label>
+                    <input class="form-input" id="f-timeout" type="number" min="1" value="300"/>
+                </div>
+                <div class="form-group full-width">
+                    <label class="form-label">Description</label>
+                    <textarea class="form-input" id="f-description" rows="2" placeholder="Optional description…"></textarea>
+                </div>
+                <div class="form-group full-width">
+                    <label class="form-label">Payload (JSON)</label>
+                    <textarea class="form-input mono" id="f-payload" rows="3" placeholder='{"key": "value"}'></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="submit-btn">Create Job</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ─── Toast ────────────────────────────────────────────────────── -->
+<div class="toast hidden" id="toast"></div>
+
+<script src="/dashboard.js"></script>
+</body>
+</html>
