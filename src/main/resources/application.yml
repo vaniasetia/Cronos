@@ -1,14 +1,14 @@
 server:
-  port: 8080
+  port: ${SERVER_PORT:8080}
 
 spring:
   application:
     name: cronos
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/cronos
-    username: postgres
-    password: postgres
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/cronos}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:postgres}
     driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 20
@@ -57,9 +57,11 @@ management:
         include: health, info, metrics
   endpoint:
     health:
-      show-details: always
+      show-details: never
+      probes:
+        enabled: true
 
 logging:
   level:
-    com.cronos: DEBUG
+    com.cronos: ${CRONOS_LOG_LEVEL:INFO}
     org.springframework.scheduling: INFO

@@ -1,0 +1,4 @@
+aws_region          = "us-east-1"
+allowed_cidr_blocks = ["203.0.113.10/32"] # Replace with your trusted public IP/CIDR.
+db_password         = "replace-with-a-unique-strong-password"
+desired_count       = 0
